@@ -1,0 +1,971 @@
+# 📚 Hybrid Library Web App — Frontend Implementation Plan
+
+## Ringkasan
+
+Membangun antarmuka pengguna (frontend) untuk Sistem Informasi Perpustakaan Hybrid berbasis **TALL Stack** (Tailwind CSS v4 + Alpine.js + Livewire 3 + Laravel Blade). Aplikasi mengelola dua jenis aset: **Buku Fisik** (sirkulasi manual) dan **E-Book** (akses baca instan via PDF viewer). Dua peran utama: **Admin/Pustakawan** dan **Member/Anggota**.
+
+---
+
+## ✅ Keputusan Desain (Disetujui)
+
+| Keputusan | Pilihan |
+|---|---|
+| **Skema Warna** | Biru & Putih — Pure White/Slate (60%), Navy/Deep Blue (30%), Electric/Royal Blue aksen (10%) |
+| **Mode Default** | **Light Mode** sebagai default, Dark Mode sebagai toggle tambahan |
+| **Bahasa Antarmuka** | Bahasa Indonesia sepenuhnya |
+| **Notifikasi** | Dashboard saja (tanpa email/push) |
+| **PDF Viewer** | Rich viewer dengan PDF.js — page navigation, zoom, bookmark |
+| **Interaktivitas** | Livewire untuk semua komponen interaktif (search, filter, modal, tabel) |
+
+---
+
+## I. Tech Stack & Dependencies
+
+| Layer | Teknologi | Versi | Keterangan |
+|-------|-----------|-------|------------|
+| Backend Framework | Laravel | 11.x | Core MVC |
+| Template Engine | Blade | Built-in | Dengan component system |
+| Interaktivitas Server | Livewire | 3.x | Real-time UI tanpa JS framework |
+| Interaktivitas Client | Alpine.js | 3.x | Lightweight reactivity (dropdown, modal, toggle) |
+| CSS Framework | Tailwind CSS | 4.x | Utility-first, CSS-first config |
+| Build Tool | Vite | Latest | Laravel default bundler |
+| Icon Library | Heroicons | 2.x | SVG icon set, cocok dengan Tailwind |
+| Font | Google Fonts | — | **Inter** (body) + **Outfit** (headings) |
+| PDF Viewer | PDF.js | 4.x | Rich viewer (zoom, nav, bookmark) via cloud URL |
+
+---
+
+## II. Design System Specification
+
+### A. Color Palette — Biru & Putih (60/30/10)
+
+Skema warna dirancang dengan aturan **60/30/10**: Putih sebagai dominan, Navy Blue sebagai struktural, Royal Blue sebagai aksen interaktif.
+
+```
+┌─────────────────────────────────────────────────────┐
+│  🎨 COLOR TOKENS — Blue & White Scheme              │
+├─────────────────────────────────────────────────────┤
+│                                                     │
+│  60% — BACKGROUND (Pure White / Slate Light)        │
+│  ├── White:     #FFFFFF   (card, content bg)        │
+│  ├── Slate-50:  #F8FAFC   (page bg)                 │
+│  ├── Slate-100: #F1F5F9   (section bg, zebra row)   │
+│  └── Slate-200: #E2E8F0   (divider, border)         │
+│                                                     │
+│  30% — STRUCTURAL (Navy / Deep Blue)                │
+│  ├── Navy-700:  #1E3A5F   (sidebar bg, navbar)      │
+│  ├── Navy-800:  #172B4D   (sidebar hover/active)    │
+│  ├── Navy-900:  #0F1D34   (deep header, footer)     │
+│  └── Navy-600:  #264573   (sidebar item hover)      │
+│                                                     │
+│  10% — ACCENT (Electric / Royal Blue)               │
+│  ├── Blue-400:  #60A5FA   (light accent)            │
+│  ├── Blue-500:  #3B82F6   ← Primary Action          │
+│  ├── Blue-600:  #2563EB   (button hover)            │
+│  └── Blue-700:  #1D4ED8   (button active/pressed)   │
+│                                                     │
+│  SEMANTIC                                           │
+│  ├── Success:  #10B981 (Emerald 500)                │
+│  ├── Warning:  #F59E0B (Amber 500)                  │
+│  ├── Danger:   #EF4444 (Red 500)                    │
+│  └── Info:     #0EA5E9 (Sky 500)                    │
+│                                                     │
+│  TEXT                                               │
+│  ├── text-primary:   #0F172A (Slate 900)            │
+│  ├── text-secondary: #64748B (Slate 500)            │
+│  ├── text-on-dark:   #FFFFFF (on Navy bg)           │
+│  └── text-muted:     #94A3B8 (Slate 400)            │
+│                                                     │
+│  SURFACE — Light Mode (Default)                     │
+│  ├── bg-base:     #F8FAFC                           │
+│  ├── bg-surface:  #FFFFFF                           │
+│  ├── bg-elevated: #F1F5F9                           │
+│  ├── border:      #E2E8F0                           │
+│  └── shadow:      rgba(15,23,42,0.06)               │
+│                                                     │
+│  SURFACE — Dark Mode (Toggle)                       │
+│  ├── bg-base:     #0F172A (Slate 900)               │
+│  ├── bg-surface:  #1E293B (Slate 800)               │
+│  ├── bg-elevated: #334155 (Slate 700)               │
+│  ├── border:      rgba(255,255,255,0.1)             │
+│  └── shadow:      rgba(0,0,0,0.3)                   │
+│                                                     │
+└─────────────────────────────────────────────────────┘
+```
+
+### B. Typography Scale
+
+| Token | Font | Weight | Size | Usage |
+|-------|------|--------|------|-------|
+| `display-lg` | Outfit | 700 | 36px / 2.25rem | Hero section headings |
+| `display-sm` | Outfit | 600 | 30px / 1.875rem | Page titles |
+| `heading` | Outfit | 600 | 24px / 1.5rem | Section headings |
+| `subheading` | Outfit | 500 | 20px / 1.25rem | Card titles |
+| `body-lg` | Inter | 400 | 16px / 1rem | Primary body text |
+| `body-sm` | Inter | 400 | 14px / 0.875rem | Secondary text, labels |
+| `caption` | Inter | 500 | 12px / 0.75rem | Badges, metadata |
+
+### C. Card & Elevation Tokens
+
+```css
+/* Card — digunakan pada stat widget, card utama (Light Mode) */
+.card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 16px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06),
+              0 4px 12px rgba(15, 23, 42, 0.04);
+}
+
+/* Card Hover — interaksi hover halus */
+.card-hover:hover {
+  border-color: #3B82F6;
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(59, 130, 246, 0.12),
+              0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+/* Elevated Surface — sidebar, navbar (Navy Blue) */
+.surface-elevated {
+  background: #1E3A5F;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Stat Card — accent border-top */
+.stat-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-top: 3px solid #3B82F6;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+```
+
+### D. Spacing & Radius
+
+| Token | Value | Usage |
+|-------|-------|-------|
+| `space-xs` | 4px | Icon gaps |
+| `space-sm` | 8px | Compact padding |
+| `space-md` | 16px | Card padding, gaps |
+| `space-lg` | 24px | Section spacing |
+| `space-xl` | 32px | Page padding |
+| `space-2xl` | 48px | Hero sections |
+| `radius-sm` | 8px | Buttons, inputs |
+| `radius-md` | 12px | Small cards |
+| `radius-lg` | 16px | Main cards |
+| `radius-xl` | 24px | Modal, hero |
+
+### E. Micro-Animations
+
+| Animation | CSS | Trigger |
+|-----------|-----|---------|
+| Fade In Up | `opacity 0→1, translateY 10px→0` (300ms ease-out) | Page load, card appear |
+| Scale Tap | `scale 1→0.97→1` (150ms) | Button click |
+| Slide In | `translateX -20px→0` (250ms ease-out) | Sidebar menu item |
+| Pulse Glow | `box-shadow pulse` (2s infinite) | Notification badge |
+| Skeleton Shimmer | `background gradient slide` (1.5s infinite) | Loading states |
+
+---
+
+## III. Navigation Architecture
+
+### A. Sitemap Overview
+
+```mermaid
+graph TB
+    subgraph PUBLIC["🌐 Public Pages (Guest)"]
+        HOME["Landing Page<br>/"]
+        LOGIN["Login<br>/login"]
+        REGISTER["Register<br>/register"]
+    end
+
+    subgraph MEMBER["👤 Member Area (/member)"]
+        M_DASH["Dashboard<br>/member/dashboard"]
+        M_CATALOG["Katalog Buku<br>/member/catalog"]
+        M_DETAIL["Detail Buku<br>/member/catalog/{id}"]
+        M_EBOOK["PDF Viewer<br>/member/ebook/{id}/read"]
+        M_LOANS["Riwayat Pinjaman<br>/member/loans"]
+        M_PROFILE["Profil Saya<br>/member/profile"]
+    end
+
+    subgraph ADMIN["🔐 Admin Area (/admin)"]
+        A_DASH["Dashboard<br>/admin/dashboard"]
+        A_BOOKS["Kelola Buku<br>/admin/books"]
+        A_BOOKS_C["Tambah Buku<br>/admin/books/create"]
+        A_BOOKS_E["Edit Buku<br>/admin/books/{id}/edit"]
+        A_MEMBERS["Kelola Anggota<br>/admin/members"]
+        A_LOANS["Sirkulasi<br>/admin/loans"]
+        A_LOANS_C["Transaksi Pinjam<br>/admin/loans/create"]
+        A_RETURNS["Pengembalian<br>/admin/returns"]
+        A_FINES["Denda<br>/admin/fines"]
+        A_REPORTS["Laporan<br>/admin/reports"]
+    end
+
+    HOME --> LOGIN
+    HOME --> REGISTER
+    LOGIN --> M_DASH
+    LOGIN --> A_DASH
+    M_DASH --> M_CATALOG
+    M_CATALOG --> M_DETAIL
+    M_DETAIL --> M_EBOOK
+    M_DASH --> M_LOANS
+    A_DASH --> A_BOOKS
+    A_BOOKS --> A_BOOKS_C
+    A_BOOKS --> A_BOOKS_E
+    A_DASH --> A_MEMBERS
+    A_DASH --> A_LOANS
+    A_LOANS --> A_LOANS_C
+    A_DASH --> A_RETURNS
+    A_DASH --> A_FINES
+```
+
+### B. Navigation Components
+
+#### Sidebar Admin (Persistent, Collapsible)
+
+```
+┌──────────────────────────┐
+│  📚 e-Library             │  ← Logo + App Name
+│                          │
+│  ─── UTAMA ────────────  │
+│  🏠  Dashboard            │
+│  📖  Kelola Buku          │
+│  👥  Kelola Anggota       │
+│                          │
+│  ─── SIRKULASI ────────  │
+│  🔄  Peminjaman           │
+│  ↩️  Pengembalian         │
+│  💰  Denda                │
+│                          │
+│  ─── LAPORAN ──────────  │
+│  📊  Statistik            │
+│                          │
+│  ──────────────────────  │
+│  ⚙️  Pengaturan           │
+│  🚪  Logout               │
+└──────────────────────────┘
+```
+
+**Behavior:**
+- Default: Expanded (260px) di desktop, collapsed (72px icon-only) di tablet
+- Mobile: Off-canvas overlay dengan backdrop blur
+- Active item: Left border accent (blue-500) + lighter Navy background
+- Hover: Lighter shade of Navy + subtle transition
+- Badge count pada menu "Pengembalian" (jumlah terlambat) dan "Denda" (belum bayar)
+- Teks navigasi: warna putih, semi-transparan untuk inactive, solid putih untuk active
+
+#### Topbar (Global, Both Roles)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ☰ (toggle)   🔍 Search...                    🔔  👤 Nama  ▾│
+│                Global search with live results   │  Avatar  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Fitur:**
+- **Global Search (Livewire):** Live search dengan debounce 300ms, menampilkan hasil buku (judul, penulis, tipe) dalam dropdown
+- **Notification Bell:** Badge merah untuk notifikasi baru (e.g., buku terlambat)
+- **User Dropdown (Alpine.js):** Profil, Pengaturan, Logout
+
+#### Bottom Navigation (Mobile Member Only)
+
+```
+┌─────────────────────────────────────┐
+│  🏠       📚       📋       👤      │
+│  Home    Katalog   Pinjaman  Profil │
+└─────────────────────────────────────┘
+```
+
+- Fixed bottom bar, hanya tampil di viewport ≤ 768px untuk member
+- Active icon: filled + accent color + label visible
+- Inactive: outlined + muted
+
+---
+
+## IV. Page-by-Page UI/UX Breakdown
+
+### Page 1: Landing Page (`/`)
+
+**Tujuan:** Menyambut pengunjung, menampilkan identitas perpustakaan, mendorong login/register.
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  NAVBAR: Logo  │  Beranda  Katalog  Tentang  │  Login  Daftar │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│              ┌─────────────────────────────┐                │
+│              │    🌟 HERO SECTION          │                │
+│              │                             │                │
+│              │  "Perpustakaan Hybrid       │                │
+│              │   untuk Era Digital"        │                │
+│              │                             │                │
+│              │  Subtitle deskriptif...     │                │
+│              │                             │                │
+│              │  [🔍 Cari Buku]  [📚 Daftar]│                │
+│              └─────────────────────────────┘                │
+│                                                             │
+│  ──── STATISTIK KILAT ─────────────────────────────────     │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐    │
+│  │  📖 2,500 │  │  💻 850  │  │  👥 1,200│  │  🔄 340  │    │
+│  │  Buku     │  │  E-Book  │  │  Anggota │  │  Pinjaman│    │
+│  │  Fisik    │  │  Digital │  │  Aktif   │  │  Aktif   │    │
+│  └──────────┘  └──────────┘  └──────────┘  └──────────┘    │
+│                   (Glass cards with count-up animation)      │
+│                                                             │
+│  ──── BUKU POPULER ────────────────────────────────────     │
+│  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐               │
+│  │ Cover  │ │ Cover  │ │ Cover  │ │ Cover  │               │
+│  │        │ │        │ │        │ │        │               │
+│  │ Judul  │ │ Judul  │ │ Judul  │ │ Judul  │               │
+│  │ Author │ │ Author │ │ Author │ │ Author │               │
+│  │ ⭐ 📖  │ │ ⭐ 💻  │ │ ⭐ 📖  │ │ ⭐ 💻  │               │
+│  └────────┘ └────────┘ └────────┘ └────────┘               │
+│              (Horizontal scroll on mobile)                   │
+│                                                             │
+│  ──── CARA KERJA ──────────────────────────────────────     │
+│  ① Daftar Akun → ② Cari Buku → ③ Pinjam/Baca → ④ Selesai  │
+│                                                             │
+│  ──── FOOTER ──────────────────────────────────────────     │
+│  Alamat  │  Jam Operasional  │  Sosmed  │  © 2026           │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Komponen Kunci:**
+- **Hero**: Gradient background (navy-800 → navy-900), teks putih besar + CTA buttons (Royal Blue)
+- **Stat Cards**: White cards dengan blue accent border-top, angka animasi count-up (Alpine.js)
+- **Buku Populer**: Horizontal carousel, white card dengan hover lift + blue border effect
+- **Cara Kerja**: Step-by-step timeline dengan blue icon dots
+
+---
+
+### Page 2: Login (`/login`)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                                                             │
+│  ┌─────────────────────┬───────────────────────────────┐    │
+│  │                     │                               │    │
+│  │   ILUSTRASI/        │    📚 e-Library               │    │
+│  │   DECORATIVE        │                               │    │
+│  │   PANEL             │    Selamat Datang Kembali     │    │
+│  │                     │                               │    │
+│  │   (Gradient bg      │    ┌─────────────────────┐    │    │
+│  │    + floating        │    │ 📧 Email            │    │    │
+│  │    book icons)       │    └─────────────────────┘    │    │
+│  │                     │    ┌─────────────────────┐    │    │
+│  │                     │    │ 🔒 Password     👁   │    │    │
+│  │                     │    └─────────────────────┘    │    │
+│  │                     │                               │    │
+│  │                     │    ☑ Ingat Saya               │    │
+│  │                     │                               │    │
+│  │                     │    [    Masuk    ]             │    │
+│  │                     │                               │    │
+│  │                     │    Belum punya akun? Daftar   │    │
+│  │                     │                               │    │
+│  └─────────────────────┴───────────────────────────────┘    │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Detail:**
+- Split layout: 50/50 di desktop, form-only di mobile
+- Panel kiri: Gradient Navy (navy-700 → navy-900) dengan floating book illustrations
+- Form: White card, input dengan blue focus ring animation
+- Button: Solid Royal Blue (#3B82F6), scale-tap animation
+- Password: Toggle visibility (Alpine.js `x-show`)
+
+---
+
+### Page 3: Register (`/register`)
+
+Mirip dengan login, tetapi dengan field tambahan:
+- Nama Lengkap, Email, No. Telepon, Alamat, Password, Konfirmasi Password
+- Multi-step form (opsional): Step 1 = Data Diri, Step 2 = Kredensial
+- Validasi real-time via Livewire (`wire:model.blur`)
+
+---
+
+### Page 4: Admin Dashboard (`/admin/dashboard`)
+
+```
+┌───────────┬─────────────────────────────────────────────────┐
+│           │  Topbar: Search │ 🔔 │ 👤 Admin ▾              │
+│  SIDEBAR  ├─────────────────────────────────────────────────┤
+│           │                                                 │
+│  📚       │  Selamat Pagi, Admin! 👋                       │
+│  e-Library│  Berikut ringkasan hari ini.                   │
+│           │                                                 │
+│  ─────    │  ┌───────────┐ ┌───────────┐ ┌───────────┐ ┌──┐│
+│  🏠 Dash  │  │ 📚 2,500  │ │ 🔄 42     │ │ ⚠️ 7      │ │💰││
+│  📖 Buku  │  │ Total     │ │ Pinjaman  │ │ Terlambat │ │RP││
+│  👥 Anggota│  │ Buku      │ │ Aktif     │ │ Kembali   │ │  ││
+│  ─────    │  └───────────┘ └───────────┘ └───────────┘ └──┘│
+│  🔄 Pinjam│        (Animated stat cards - glass style)      │
+│  ↩️ Kembali│                                                │
+│  💰 Denda │  ┌─────────────────────┬───────────────────┐    │
+│  ─────    │  │  📊 Tren Peminjaman │  📖 Buku Terpopuler│    │
+│  📊 Laporan│  │  (Line Chart)       │  1. Judul A  (28x)│    │
+│  ─────    │  │  ~~~~~/\~~~/\~~~~   │  2. Judul B  (23x)│    │
+│  ⚙️ Setting│  │                     │  3. Judul C  (19x)│    │
+│  🚪 Logout│  └─────────────────────┴───────────────────┘    │
+│           │                                                 │
+│           │  ┌─────────────────────────────────────────┐    │
+│           │  │  🕐 Aktivitas Terbaru                    │    │
+│           │  │  • Ahmad meminjam "Clean Code" — 2 mnt  │    │
+│           │  │  • Siti mengembalikan "Design..." — 15m  │    │
+│           │  │  • Budi mendaftar sebagai anggota — 1 jam│    │
+│           │  └─────────────────────────────────────────┘    │
+│           │                                                 │
+└───────────┴─────────────────────────────────────────────────┘
+```
+
+**Komponen:**
+- **Stat Cards (4x):** Total Buku, Pinjaman Aktif, Terlambat (merah pulsing), Total Denda
+- **Chart Area:** Line chart tren peminjaman 7 hari terakhir (menggunakan Chart.js atau ApexCharts via Alpine)
+- **Buku Terpopuler:** Ranked list dengan bar indicator
+- **Aktivitas Terbaru:** Timeline feed dengan avatar + timestamp relatif
+- **Quick Actions:** FAB atau shortcut buttons — "Transaksi Baru", "Tambah Buku"
+
+---
+
+### Page 5: Kelola Buku / Book Management (`/admin/books`)
+
+```
+┌───────────┬─────────────────────────────────────────────────┐
+│  SIDEBAR  │  📖 Kelola Buku                                │
+│           │                                                 │
+│           │  ┌──────────────────────────────────────────┐   │
+│           │  │ 🔍 Cari judul/penulis...  │ Filter ▾ │ + │   │
+│           │  │                           │ Tipe │Tambah│   │
+│           │  └──────────────────────────────────────────┘   │
+│           │                                                 │
+│           │  Tab: [ Semua ] [ Fisik ] [ E-Book ]            │
+│           │                                                 │
+│           │  ┌────┬──────────┬─────────┬──────┬─────┬────┐  │
+│           │  │ No │ Judul    │ Penulis │ Tipe │ Stok│Aksi│  │
+│           │  ├────┼──────────┼─────────┼──────┼─────┼────┤  │
+│           │  │ 1  │ Clean Cod│ R.Martin│ 📖   │ 12  │✏️🗑│  │
+│           │  │ 2  │ Design P.│ E.Gamma │ 📖   │  5  │✏️🗑│  │
+│           │  │ 3  │ Laravel U│ M.Stauff│ 💻   │  ∞  │✏️🗑│  │
+│           │  │ 4  │ Vue.js 3 │ E.You   │ 💻   │  ∞  │✏️🗑│  │
+│           │  └────┴──────────┴─────────┴──────┴─────┴────┘  │
+│           │                                                 │
+│           │  ◀ 1 2 3 ... 12 ▶     Menampilkan 1-15 dari 180│
+└───────────┴─────────────────────────────────────────────────┘
+```
+
+**Fitur Interaktif (Livewire):**
+- **Live Search:** `wire:model.live.debounce.300ms="search"` — hasil filter real-time
+- **Tab Filter:** Livewire property `$filter` untuk tipe buku
+- **Pagination:** Livewire pagination dengan animasi transisi
+- **Inline Actions:** Edit (redirect ke form), Hapus (konfirmasi modal)
+- **Tipe Badge:** 📖 Fisik = `bg-blue-100 text-blue-700`, 💻 E-Book = `bg-emerald-100 text-emerald-700`
+- **Stok Indicator:** Stok rendah (< 3) = badge merah, E-Book = ∞ infinity symbol
+
+---
+
+### Page 6: Form Tambah/Edit Buku (`/admin/books/create`, `/admin/books/{id}/edit`)
+
+```
+┌───────────┬─────────────────────────────────────────────────┐
+│  SIDEBAR  │  📖 Tambah Buku Baru                           │
+│           │                                                 │
+│           │  ┌─────────────────────────────────────────┐    │
+│           │  │  Tipe Buku:                             │    │
+│           │  │  [ 📖 Buku Fisik ] [ 💻 E-Book ]  ←toggle│    │
+│           │  │                                         │    │
+│           │  │  ── Informasi Umum ──────────────────   │    │
+│           │  │  Judul:    [________________________]   │    │
+│           │  │  Penulis:  [________________________]   │    │
+│           │  │  Kategori: [▾ Pilih kategori      ]    │    │
+│           │  │  ISBN:     [________________________]   │    │
+│           │  │  Deskripsi:[________________________]   │    │
+│           │  │            [________________________]   │    │
+│           │  │  Cover:    [📷 Upload / Drag & Drop]   │    │
+│           │  │                                         │    │
+│           │  │  ── Khusus Fisik (conditional) ──────   │    │
+│           │  │  Jumlah Stok:  [___]                   │    │
+│           │  │  Lokasi Rak:   [________________________]│   │
+│           │  │                                         │    │
+│           │  │  ── Khusus E-Book (conditional) ─────   │    │
+│           │  │  URL File PDF: [________________________]│   │
+│           │  │  atau                                   │    │
+│           │  │  Upload PDF:  [📄 Upload ke Cloud]      │    │
+│           │  │                                         │    │
+│           │  │  ┌──────────┐  ┌──────────────────┐     │    │
+│           │  │  │ Batalkan │  │ 💾 Simpan Buku   │     │    │
+│           │  │  └──────────┘  └──────────────────┘     │    │
+│           │  └─────────────────────────────────────────┘    │
+└───────────┴─────────────────────────────────────────────────┘
+```
+
+**Perilaku:**
+- **Tipe Toggle:** Alpine.js `x-show` untuk conditional fields (Fisik: stok + rak; E-Book: URL + upload)
+- **Validasi:** Real-time via `wire:model.blur` + error message inline
+- **Cover Upload:** Preview image sebelum submit
+- **Kategori:** Dropdown searchable atau tag-based multi-select
+
+---
+
+### Page 7: Kelola Anggota (`/admin/members`)
+
+Layout serupa dengan Kelola Buku, dengan kolom:
+- ID, Nama, Email, Tanggal Daftar, Status (Aktif/Diblokir), Jumlah Pinjaman Aktif, Aksi
+
+**Fitur tambahan:**
+- **Status Toggle:** Switch aktif/blokir langsung di tabel (Livewire action)
+- **Indicator:** Anggota dengan denda belum bayar ditandai badge kuning
+- **Quick View:** Klik nama → Modal detail profil anggota + riwayat pinjaman ringkas
+
+---
+
+### Page 8: Transaksi Peminjaman (`/admin/loans/create`)
+
+```
+┌───────────┬─────────────────────────────────────────────────┐
+│  SIDEBAR  │  🔄 Transaksi Peminjaman Baru                  │
+│           │                                                 │
+│           │  ┌─────────────────────────────────────────┐    │
+│           │  │                                         │    │
+│           │  │  ── Cari Anggota ────────────────────   │    │
+│           │  │  🔍 [Ketik nama/ID anggota...]          │    │
+│           │  │  ┌───────────────────────────────────┐  │    │
+│           │  │  │ 👤 Ahmad Fauzi  │ ID: M-001       │  │    │
+│           │  │  │    Status: ✅ Aktif                │  │    │
+│           │  │  │    Pinjaman Aktif: 2 dari 5 maks  │  │    │
+│           │  │  └───────────────────────────────────┘  │    │
+│           │  │                                         │    │
+│           │  │  ── Cari Buku ──────────────────────    │    │
+│           │  │  🔍 [Ketik judul/ISBN buku...]          │    │
+│           │  │  ┌───────────────────────────────────┐  │    │
+│           │  │  │ 📖 Clean Code    │ Stok: 12       │  │    │
+│           │  │  │    R. C. Martin  │ Rak: A-03      │  │    │
+│           │  │  └───────────────────────────────────┘  │    │
+│           │  │                                         │    │
+│           │  │  ── Ringkasan ──────────────────────    │    │
+│           │  │  Tanggal Pinjam: 05 Jun 2026            │    │
+│           │  │  Batas Kembali:  19 Jun 2026 (14 hari)  │    │
+│           │  │                                         │    │
+│           │  │  ┌───────────────────────────────────┐  │    │
+│           │  │  │  ✅ Proses Peminjaman              │  │    │
+│           │  │  └───────────────────────────────────┘  │    │
+│           │  └─────────────────────────────────────────┘    │
+│           │                                                 │
+└───────────┴─────────────────────────────────────────────────┘
+```
+
+**Interaktivitas (Livewire):**
+- **Search Member:** Autocomplete dropdown, menampilkan info member dan validasi status
+- **Search Book:** Autocomplete, menampilkan ketersediaan stok real-time
+- **Validasi Otomatis:** Cek stok > 0, member tidak diblokir, belum melebihi batas pinjaman
+- **Tanggal Otomatis:** Batas kembali dihitung otomatis (default 14 hari, configurable)
+- **Feedback:** Toast notification sukses/gagal
+
+---
+
+### Page 9: Pengembalian & Denda (`/admin/returns`)
+
+```
+┌───────────┬─────────────────────────────────────────────────┐
+│  SIDEBAR  │  ↩️ Proses Pengembalian                        │
+│           │                                                 │
+│           │  🔍 [Cari ID Transaksi / Nama Anggota...]       │
+│           │                                                 │
+│           │  ┌─────────────────────────────────────────┐    │
+│           │  │  📋 Detail Transaksi #TRX-00421          │    │
+│           │  │                                         │    │
+│           │  │  Anggota:  Ahmad Fauzi (M-001)          │    │
+│           │  │  Buku:     Clean Code                   │    │
+│           │  │  Pinjam:   05 Jun 2026                  │    │
+│           │  │  Batas:    19 Jun 2026                  │    │
+│           │  │  Hari Ini: 22 Jun 2026                  │    │
+│           │  │                                         │    │
+│           │  │  ⚠️ TERLAMBAT 3 HARI                    │    │
+│           │  │  Denda: 3 × Rp 1.000 = Rp 3.000        │    │
+│           │  │                                         │    │
+│           │  │  ┌────────────────┐ ┌────────────────┐  │    │
+│           │  │  │ 💰 Bayar Denda │ │ ✅ Proses      │  │    │
+│           │  │  │   & Selesai    │ │   Kembali      │  │    │
+│           │  │  └────────────────┘ └────────────────┘  │    │
+│           │  └─────────────────────────────────────────┘    │
+│           │                                                 │
+└───────────┴─────────────────────────────────────────────────┘
+```
+
+**Logika:**
+- Jika tidak terlambat → tombol "Proses Kembali" langsung, status = Selesai
+- Jika terlambat → tampilkan kalkulasi denda, dua opsi: "Bayar & Selesai" atau tandai "Belum Bayar Denda"
+- Visual: Warna merah/kuning untuk area peringatan terlambat, hijau jika tepat waktu
+
+---
+
+### Page 10: Member Dashboard (`/member/dashboard`)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Topbar: 📚 e-Library  │  🔍 Cari...  │  🔔  👤 Ahmad ▾   │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  Halo, Ahmad! 👋                                           │
+│                                                             │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐      │
+│  │ 📖 2         │  │ ⏰ 1         │  │ 💰 Rp 0      │      │
+│  │ Sedang       │  │ Segera       │  │ Denda        │      │
+│  │ Dipinjam     │  │ Jatuh Tempo  │  │ Belum Bayar  │      │
+│  └──────────────┘  └──────────────┘  └──────────────┘      │
+│                                                             │
+│  ── Pinjaman Aktif ────────────────────────────────────     │
+│  ┌─────────────────────────────────────────────────────┐    │
+│  │ 📖 Clean Code          │ Kembali: 19 Jun │ 5 hari  │    │
+│  │ 📖 Design Patterns     │ Kembali: 22 Jun │ ⚠️ 2 hr │    │
+│  └─────────────────────────────────────────────────────┘    │
+│                                                             │
+│  ── Rekomendasi Untuk Kamu ────────────────────────────     │
+│  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐               │
+│  │ Cover  │ │ Cover  │ │ Cover  │ │ Cover  │               │
+│  │ Judul  │ │ Judul  │ │ Judul  │ │ Judul  │               │
+│  └────────┘ └────────┘ └────────┘ └────────┘               │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+│  🏠       📚       📋       👤     │  ← Mobile Bottom Nav
+```
+
+---
+
+### Page 11: Katalog Buku (`/member/catalog`)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Topbar                                                     │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  📚 Katalog Perpustakaan                                    │
+│                                                             │
+│  ┌──────────────────────────────────────────────────────┐   │
+│  │ 🔍 Cari judul, penulis, atau ISBN...                 │   │
+│  └──────────────────────────────────────────────────────┘   │
+│                                                             │
+│  Filter: [Semua] [📖 Fisik] [💻 E-Book]   Sort: [Terbaru▾] │
+│  Kategori: [Semua▾]                                         │
+│                                                             │
+│  ┌────────────┐ ┌────────────┐ ┌────────────┐               │
+│  │  ┌──────┐  │ │  ┌──────┐  │ │  ┌──────┐  │               │
+│  │  │Cover │  │ │  │Cover │  │ │  │Cover │  │               │
+│  │  │ Img  │  │ │  │ Img  │  │ │  │ Img  │  │               │
+│  │  └──────┘  │ │  └──────┘  │ │  └──────┘  │               │
+│  │  Judul     │ │  Judul     │ │  Judul     │               │
+│  │  Penulis   │ │  Penulis   │ │  Penulis   │               │
+│  │  📖 Stok:5 │ │  💻 E-Book │ │  📖 Stok:0 │               │
+│  │  [Lihat]   │ │  [Baca 📖] │ │  [Habis]   │               │
+│  └────────────┘ └────────────┘ └────────────┘               │
+│                                                             │
+│  ┌────────────┐ ┌────────────┐ ┌────────────┐               │
+│  │  ...       │ │  ...       │ │  ...       │               │
+│  └────────────┘ └────────────┘ └────────────┘               │
+│                                                             │
+│  ◀ 1 2 3 ... ▶                                              │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Layout:**
+- **Grid:** 4 kolom (desktop), 2 kolom (tablet), 1 kolom (mobile)
+- **Card Design:** Cover image prominent, judul + penulis, badge tipe, status stok
+- **CTA Button Logic:**
+  - Buku Fisik + Stok > 0 → "Lihat Detail" (link ke detail page)
+  - Buku Fisik + Stok = 0 → "Habis" (disabled, merah)
+  - E-Book → "Baca Sekarang" (hijau, langsung buka viewer)
+- **Livewire Filters:** Search + tipe + kategori + sort, semua real-time tanpa reload
+
+---
+
+### Page 12: Detail Buku (`/member/catalog/{id}`)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ← Kembali ke Katalog                                      │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  ┌──────────┐   Judul Buku Lengkap                         │
+│  │          │   oleh Nama Penulis                           │
+│  │  Cover   │                                               │
+│  │  Image   │   📖 Buku Fisik  │  📂 Kategori: Teknologi   │
+│  │  (Large) │   📍 Rak: A-03   │  📊 Stok: 12 tersedia     │
+│  │          │                                               │
+│  │          │   ── Sinopsis ────────────────────             │
+│  └──────────┘   Lorem ipsum dolor sit amet,                 │
+│                 consectetur adipiscing elit...               │
+│                                                             │
+│                 ── Informasi Detail ────────────             │
+│                 ISBN: 978-0-13-235088-4                      │
+│                 Tahun: 2008                                  │
+│                 Halaman: 464                                 │
+│                                                             │
+│                 [🔄 Pinjam di Perpustakaan]   (untuk fisik) │
+│                 [📖 Baca Sekarang]            (untuk ebook) │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Untuk Buku Fisik:** Informational CTA — "Datang ke perpustakaan untuk meminjam"
+**Untuk E-Book:** CTA "Baca Sekarang" → navigasi ke PDF viewer
+
+---
+
+### Page 13: PDF Viewer / E-Book Reader (`/member/ebook/{id}/read`)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  ← Kembali  │  📖 Judul E-Book          │  ⛶ Fullscreen   │
+├─────────────────────────────────────────────────────────────┤
+│  ┌──────────────────────────────────────────────────────┐   │
+│  │  ◀ ▶  │  Hal. 3 / 120  │  🔍 − + │ 🔖 Bookmark │   │   │
+│  └──────────────────────────────────────────────────────┘   │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐    │
+│  │                                                     │    │
+│  │                                                     │    │
+│  │           PDF.js CANVAS RENDERER                    │    │
+│  │                                                     │    │
+│  │      Merender PDF dari URL Cloud Storage            │    │
+│  │      dengan fitur zoom, navigasi halaman,           │    │
+│  │      dan bookmark                                   │    │
+│  │                                                     │    │
+│  │                                                     │    │
+│  └─────────────────────────────────────────────────────┘    │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Implementasi (PDF.js Rich Viewer):**
+- **Library:** Mozilla PDF.js via CDN — merender PDF di `<canvas>` element
+- **Toolbar Kustom:** Navigasi halaman (prev/next + input nomor), Zoom (in/out + fit-to-width), Bookmark toggle
+- **Header minimal:** Judul buku + tombol kembali + tombol fullscreen
+- **Fullscreen mode:** Alpine.js toggle, menyembunyikan header & toolbar
+- **Responsive:** `width: 100%; height: calc(100vh - header - toolbar)` untuk pengalaman baca maksimal
+- **Anti-download:** Tidak ada tombol download, disable right-click pada canvas, `crossOrigin` policy
+- **Loading State:** Progress bar + skeleton shimmer saat PDF loading
+- **Keyboard Shortcuts:** Arrow keys untuk navigasi halaman, +/- untuk zoom
+
+---
+
+### Page 14: Riwayat Pinjaman Member (`/member/loans`)
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  📋 Riwayat Pinjaman Saya                                  │
+│                                                             │
+│  Tab: [ 🔄 Aktif (2) ] [ ✅ Selesai ] [ ⚠️ Denda (0) ]    │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐    │
+│  │  📖 Clean Code                                      │    │
+│  │  R. C. Martin                                       │    │
+│  │  Dipinjam: 05 Jun 2026  │  Batas: 19 Jun 2026      │    │
+│  │  ┌──────────────────────────────────────┐           │    │
+│  │  │ ████████████░░░░░  │ 5 hari tersisa  │           │    │
+│  │  └──────────────────────────────────────┘           │    │
+│  └─────────────────────────────────────────────────────┘    │
+│                                                             │
+│  ┌─────────────────────────────────────────────────────┐    │
+│  │  📖 Design Patterns                                 │    │
+│  │  E. Gamma et al.                                    │    │
+│  │  Dipinjam: 01 Jun 2026  │  Batas: 15 Jun 2026      │    │
+│  │  ┌──────────────────────────────────────┐           │    │
+│  │  │ ██████████████████  │ ⚠️ 2 hari lagi │           │    │
+│  │  └──────────────────────────────────────┘           │    │
+│  └─────────────────────────────────────────────────────┘    │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+**Komponen Kunci:**
+- **Progress Bar:** Visual countdown hari tersisa, berubah warna (hijau→kuning→merah)
+- **Tab Filter:** Aktif / Selesai / Bermasalah (ada denda)
+- **Card per Loan:** Judul, penulis, tanggal pinjam/kembali, status visual
+
+---
+
+### Page 15: Profil Member (`/member/profile`)
+
+- Form edit: Nama, Email, Telepon, Alamat, Foto Profil
+- Ganti Password (section terpisah)
+- Statistik singkat: Total buku dipinjam sepanjang waktu, kategori favorit
+
+---
+
+## V. File Structure (Blade Components)
+
+```
+resources/
+├── views/
+│   ├── layouts/
+│   │   ├── app.blade.php              # Main layout (sidebar + topbar + content)
+│   │   ├── guest.blade.php            # Guest layout (login/register/landing)
+│   │   └── pdf-reader.blade.php       # Minimal layout untuk PDF viewer
+│   │
+│   ├── components/
+│   │   ├── ui/                        # Atomic UI Components
+│   │   │   ├── button.blade.php
+│   │   │   ├── input.blade.php
+│   │   │   ├── select.blade.php
+│   │   │   ├── badge.blade.php
+│   │   │   ├── card.blade.php         # Glass card base
+│   │   │   ├── stat-card.blade.php    # Dashboard stat widget
+│   │   │   ├── modal.blade.php
+│   │   │   ├── toast.blade.php
+│   │   │   ├── table.blade.php
+│   │   │   ├── pagination.blade.php
+│   │   │   ├── skeleton.blade.php     # Loading skeleton
+│   │   │   └── empty-state.blade.php  # "No data" illustration
+│   │   │
+│   │   ├── navigation/
+│   │   │   ├── sidebar.blade.php
+│   │   │   ├── sidebar-item.blade.php
+│   │   │   ├── topbar.blade.php
+│   │   │   ├── bottom-nav.blade.php   # Mobile member nav
+│   │   │   └── breadcrumb.blade.php
+│   │   │
+│   │   ├── catalog/
+│   │   │   ├── book-card.blade.php    # Catalog grid card
+│   │   │   ├── book-detail.blade.php
+│   │   │   └── search-bar.blade.php
+│   │   │
+│   │   └── loan/
+│   │       ├── loan-card.blade.php    # Member loan history card
+│   │       ├── progress-bar.blade.php # Due date progress
+│   │       └── fine-badge.blade.php
+│   │
+│   ├── pages/
+│   │   ├── landing.blade.php
+│   │   ├── auth/
+│   │   │   ├── login.blade.php
+│   │   │   └── register.blade.php
+│   │   │
+│   │   ├── admin/
+│   │   │   ├── dashboard.blade.php
+│   │   │   ├── books/
+│   │   │   │   ├── index.blade.php
+│   │   │   │   ├── create.blade.php
+│   │   │   │   └── edit.blade.php
+│   │   │   ├── members/
+│   │   │   │   └── index.blade.php
+│   │   │   ├── loans/
+│   │   │   │   ├── index.blade.php
+│   │   │   │   └── create.blade.php
+│   │   │   ├── returns/
+│   │   │   │   └── index.blade.php
+│   │   │   ├── fines/
+│   │   │   │   └── index.blade.php
+│   │   │   └── reports/
+│   │   │       └── index.blade.php
+│   │   │
+│   │   └── member/
+│   │       ├── dashboard.blade.php
+│   │       ├── catalog/
+│   │       │   ├── index.blade.php
+│   │       │   └── show.blade.php
+│   │       ├── ebook/
+│   │       │   └── read.blade.php
+│   │       ├── loans/
+│   │       │   └── index.blade.php
+│   │       └── profile/
+│   │           └── edit.blade.php
+│   │
+│   └── livewire/
+│       ├── global-search.blade.php
+│       ├── admin/
+│       │   ├── book-table.blade.php
+│       │   ├── member-table.blade.php
+│       │   ├── loan-form.blade.php
+│       │   ├── return-processor.blade.php
+│       │   └── dashboard-stats.blade.php
+│       └── member/
+│           ├── catalog-grid.blade.php
+│           └── loan-history.blade.php
+│
+├── css/
+│   └── app.css                        # Tailwind imports + custom tokens
+│
+└── js/
+    └── app.js                         # Alpine.js + Livewire bootstrap
+```
+
+---
+
+## VI. Responsive Design Strategy
+
+| Breakpoint | Width | Layout Adaptation |
+|------------|-------|-------------------|
+| `sm` | ≥ 640px | Single column, stacked cards |
+| `md` | ≥ 768px | 2-column grid, sidebar collapsed |
+| `lg` | ≥ 1024px | Sidebar expanded, 3-column catalog grid |
+| `xl` | ≥ 1280px | Full layout, 4-column catalog grid |
+
+**Key Responsive Behaviors:**
+- **Sidebar:** Expanded @ `lg+`, icon-only @ `md`, off-canvas overlay @ `< md`
+- **Bottom Nav:** Visible only @ `< md` for member role
+- **Catalog Grid:** 1 col → 2 col → 3 col → 4 col
+- **Tables (Admin):** Horizontal scroll @ mobile, atau card-view transformation
+- **PDF Viewer:** Full-width, height adapts to viewport
+
+---
+
+## VII. Implementation Phases
+
+### Phase 1: Foundation Setup (Hari 1-2)
+- Inisialisasi proyek Laravel + install Livewire, Alpine, Tailwind v4
+- Setup design system (colors, typography, custom CSS tokens)
+- Bangun Blade layout templates (app, guest, pdf-reader)
+- Buat semua atomic UI components (button, input, card, dll)
+
+### Phase 2: Navigation & Auth (Hari 3-4)
+- Implementasi sidebar, topbar, bottom nav components
+- Landing page dengan hero, stats, populer section
+- Login & Register pages
+- Auth middleware setup (admin/member route groups)
+
+### Phase 3: Admin Panel (Hari 5-8)
+- Admin Dashboard dengan stat cards & chart
+- CRUD Buku (Livewire table + form)
+- Kelola Anggota (Livewire table + status toggle)
+- Transaksi Peminjaman (Livewire form dengan search)
+- Pengembalian & Denda (Livewire processor)
+
+### Phase 4: Member Area (Hari 9-11)
+- Member Dashboard
+- Katalog Buku (Livewire grid + filter)
+- Detail Buku page
+- PDF Viewer / E-Book Reader
+- Riwayat Pinjaman dengan progress bar
+
+### Phase 5: Polish & Testing (Hari 12-14)
+- Micro-animations & transitions
+- Responsive testing semua breakpoint
+- Dark/Light mode toggle
+- Accessibility audit
+- Cross-browser testing
+
+---
+
+## VIII. Verification Plan
+
+### Automated Tests
+```bash
+# Laravel Feature Tests
+php artisan test --filter=AuthTest
+php artisan test --filter=BookCrudTest
+php artisan test --filter=LoanCirculationTest
+
+# Livewire Component Tests
+php artisan test --filter=LivewireBookTableTest
+php artisan test --filter=LivewireCatalogGridTest
+```
+
+### Manual Verification
+- **Visual:** Screenshot comparison di setiap breakpoint (mobile 375px, tablet 768px, desktop 1440px)
+- **Dark/Light Mode:** Toggle dan verifikasi semua halaman
+- **Navigation:** Verifikasi semua route accessible sesuai role
+- **Interaktivitas:** Test live search, filter, modal, toast notification
+- **PDF Viewer:** Test embed dengan sample PDF URL
+- **Performance:** Lighthouse audit target > 90 (Performance, Accessibility)
